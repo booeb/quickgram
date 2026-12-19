@@ -4,8 +4,8 @@
     {
       "name": "quickgram",
       "runtimeExecutable": "powershell",
-      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Users\\noorhasan\\booeball\\serve.ps1"],
-      "port": 8720
+     "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\serve.ps1"],
+"port": 8720
     }
   ]
 }
