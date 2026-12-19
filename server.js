@@ -66,8 +66,8 @@ function serveStatic(req, res) {
     urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   } catch { urlPath = '/'; }
   if (urlPath === '/') urlPath = '/index.html';
-  const filePath = path.normalize(path.join(ROOT, urlPath));
-  if (!filePath.startsWith(ROOT + path.sep) && filePath !== ROOT) {
+  const filePath = path.resolve(ROOT, urlPath.replace(/^\/+/, ''));
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403); res.end('Forbidden'); return;
   }
   fs.readFile(filePath, (err, data) => {

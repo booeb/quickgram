@@ -818,7 +818,7 @@
       <div class="detail-sec">
         <h4>${T('sharedMediaFilesLinks')}</h4>
         <div class="media-grid">
-          ${S.sharedMedia && S.sharedMedia[c.id] ? S.sharedMedia[c.id].map(m=>`<div class="mg-item"><div class="mg-type ${m.type}">${m.type=== 'image'?U.icon('image',20):U.icon('file',20}</div><img src="${m.url}" loading="lazy"></div>`).join('') : '<p>No shared media yet</p>'}
+          ${S.sharedMedia && S.sharedMedia[c.id] ? S.sharedMedia[c.id].map(m=>`<div class="mg-item"><div class="mg-type ${m.type}">${m.type==='image'?U.icon('image',20):U.icon('file',20)}</div><img src="${m.url}" loading="lazy"></div>`).join('') : '<p>No shared media yet</p>'}
         </div>
       </div>
       <div class="detail-sec">
