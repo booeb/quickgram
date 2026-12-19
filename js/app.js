@@ -36,7 +36,11 @@
         <p class="auth-note">By continuing you agree to Quickgram's <a>Terms</a> and <a>Privacy Policy</a>.<br>Your number is used only to secure your account.</p>
       </div>
     </div>`;
-    $('#auth-call').onclick=()=>toast('We are calling you…');
+    $('#auth-call').onclick=()=>{
+      const phone=$('#auth-phone').value.trim();
+      if(phone.length<4){ toast('Enter a valid phone number first'); return; }
+      toast('Calling +880 '+phone+'…');
+    };
     $('#auth-next').onclick=()=>{
       const p=$('#auth-phone').value.trim();
       if(p.length<4){ toast('Enter a valid phone number'); return; }
@@ -418,6 +422,7 @@
       ev.stopPropagation();
       const e=b.textContent, i=m.reactions.indexOf(e);
       if(i>-1) m.reactions.splice(i,1); else m.reactions.push(e);
+      netMsgUpdate(m,'reactions');
       renderMessages();
       closeReactionBar();
     });
@@ -451,7 +456,11 @@
     rows.push({i:'check', l:T('multiSelect'), f:()=>{ toggleSel(mId); }});
     if(m.from==='me') rows.push({i:'trash', l:T('delete'), f:()=>{ delMsg(mId); }});
     if(m.from==='me') rows.push({i:'pin', l:T('pin'), f:()=>{ togglePin(mId); }});
-    rows.push({i:'clock', l:T('remindMe'), f:()=>{ toast(T('reminderSet')); }});
+    rows.push({i:'clock', l:T('remindMe'), f:()=>{
+      const text=msgTextOf(m);
+      setTimeout(()=>toast(T('reminderSet')+': '+text.slice(0,60)),60000);
+      toast(T('reminderSet'));
+    }});
     const menu=document.createElement('div');
     menu.className='msg-menu glass';
     menu.innerHTML=rows.map((r,i)=>`<button class="mm-row" data-i="${i}">${U.icon(r.i,16)}<span>${r.l}</span></button>`).join('');
@@ -483,6 +492,7 @@
     const c=S.contacts.find(z=>z.id===S.activeId);
     S.conversations[c.id]=(S.conversations[c.id]||[]).filter(m=>m.id!==mId);
     S._sel.delete(mId); if(S._editing===mId){ S._editing=null; }
+    QG.persist();
     renderMessages(); renderListOnly();
     exitMultiSel();
     toast(T('deleted'));
@@ -524,40 +534,38 @@
     const arr=S.conversations[c.id]||[];
     const m=arr.find(z=>z.id===msgId);
     if(!m) return;
-    S._forwardFrom=mId;
-    const fwdRows=[];
-    fwdRows.push({i:'cancel', l:T('cancel'), f:()=>{ delete S._forwardFrom; renderMessages(); }});
-    fwdRows.push({i:'send', l:T('forward'), f:()=>{
+    openModal(`
+      <button class="modal-close">${U.icon('close',16)}</button>
+      <h3>${U.icon('forward',18)} ${T('forward')}</h3>
+      <div class="search-box" style="margin:12px 0"><input id="forward-q" placeholder="${T('searchContacts')}"></div>
+      <div class="scroll" style="max-height:42vh">
+        ${S.contacts.filter(z=>z.id!==S.activeId).map(z=>`
+          <div class="set-row forward-contact" data-id="${escapeHtml(z.id)}">
+            ${U.avatar(z,'sm')}<div style="flex:1"><div style="font-weight:600">${escapeHtml(z.name)}</div><div style="font-size:12px;color:var(--text-3)">${z.online?'Active now':escapeHtml(z.lastSeen)}</div></div>
+          </div>`).join('')}
+      </div>`);
+    const fq=$('#forward-q');
+    if(fq) fq.oninput=()=>$$('.forward-contact',$('#modal')).forEach(r=>{
+      const z=S.contacts.find(x=>x.id===r.dataset.id);
+      r.style.display=z&&z.name.toLowerCase().includes(fq.value.toLowerCase())?'flex':'none';
+    });
+    $$('.forward-contact',$('#modal')).forEach(r=>r.onclick=()=>{
+      const target=S.contacts.find(z=>z.id===r.dataset.id);
+      if(!target) return;
       const forwardMsgContent = JSON.parse(JSON.stringify(m));
       delete forwardMsgContent.reactions;
-      const fwdArr=(S.conversations[S.activeId]||[]).filter(z=>!S._sel.has(z.id));
-      if(fwdArr.length>0){
-        fwdArr.forEach(z=>{ z.reactions=z.reactions||[]; });
-        S.conversations[S.activeId]=(S.conversations[S.activeId]||[]).concat([forwardMsgContent]);
-      } else {
-        if(!S.conversations[S.activeId]) S.conversations[S.activeId]=[];
-        S.conversations[S.activeId]=[forwardMsgContent];
-      }
-      delete S._forwardFrom;
+      forwardMsgContent.id='f'+Date.now();
+      forwardMsgContent.from='me';
+      forwardMsgContent.t=QG.now();
+      forwardMsgContent.date='Today';
+      forwardMsgContent.sent=true;
+      if(!S.conversations[target.id]) S.conversations[target.id]=[];
+      S.conversations[target.id].push(forwardMsgContent);
+      QG.persist();
+      closeModal();
       renderMessages();
       toast(T('forwarded'));
-    }});
-    if(m.from==='me') fwdRows.push({i:'pin', l:T('pin'), f:()=>{ togglePin(mId); }});
-    const menu=document.createElement('div');
-    menu.className='msg-menu glass';
-    menu.innerHTML=fwdRows.map((r,i)=>`<button class="mm-row" data-i="${i}">${U.icon(r.i,16)}<span>${r.l}</span></button>`).join('');
-    document.body.appendChild(menu);
-    if(x==null){
-      const el=$(`.msg[data-id="${mId}"]`);
-      const r=el?el.getBoundingClientRect():{right:200,bottom:200};
-      menu.style.left=Math.max(8,Math.min(window.innerWidth-menu.offsetWidth-8, r.right-menu.offsetWidth-6))+'px';
-      menu.style.top=Math.max(8,Math.min(window.innerHeight-menu.offsetHeight-8, r.bottom+6))+'px';
-    } else {
-      menu.style.left=Math.max(8,Math.min(window.innerWidth-menu.offsetWidth-8,x))+'px';
-      menu.style.top=Math.max(8,Math.min(window.innerHeight-menu.offsetHeight-8,y))+'px';
-    }
-    $$('.mm-row',menu).forEach(b=>b.onclick=(ev)=>{ ev.stopPropagation(); closeMsgMenu(); rows[+b.dataset.i].f(); });
-    setTimeout(()=>{ document.addEventListener('click',_qgMenuClose,{capture:true}); },0);
+    });
   }
   function togglePin(mId){
     const c=S.contacts.find(z=>z.id===S.activeId);
@@ -565,6 +573,7 @@
     const m=arr.find(z=>z.id===mId);
     if(!m) return;
     m.pinned=!m.pinned;
+    netMsgUpdate(m,'pinned');
     renderMessages();
     toast(m.pinned?T('pinned'):T('unpinned'));
   }
@@ -665,17 +674,34 @@
   function _qgSendOptsClose(e){ if(!e.target.closest('.send-opts')){ closeSendOpts(); document.removeEventListener('click',_qgSendOptsClose,{capture:true}); } }
   function showScheduleModal(){
     const modal=$('#modal'); if(!modal) return;
+    const min=new Date(Date.now()+60000);
+    const local=new Date(min.getTime()-min.getTimezoneOffset()*60000).toISOString().slice(0,16);
     openModal(`
       <div style="padding:20px;text-align:center">
         <h3>${T('scheduleMessage')}</h3>
-        <p style="margin:10px 0;opacity:0.7">Message will be sent in 1 minute (demo)</p>
-        <button class="btn btn-primary" id="confirmSchedule" style="width:100%">${T('save')}</button>
+        <input class="input" id="schedule-time" type="datetime-local" min="${local}" value="${local}" style="width:100%;margin:14px 0">
+        <button class="btn btn-primary" id="confirmSchedule" style="width:100%">${T('scheduleMessage')}</button>
       </div>`);
     $('#confirmSchedule').onclick=()=>{
       const input=$('#composer-input'); const text=input.value.trim(); if(!text) return;
-      S._scheduledNext=true; sendMsg(); S._scheduledNext=false;
+      const time=$('#schedule-time').value;
+      const when=time?new Date(time).getTime():0;
+      if(!when||when<=Date.now()){ toast('Choose a future time'); return; }
+      const delay=when-Date.now();
+      if(delay>2147483647){ toast('Schedule is too far in the future'); return; }
+      setTimeout(()=>sendScheduledText(text),delay);
       closeModal();
+      toast(T('reminderSet')+': '+new Date(when).toLocaleString());
+      input.value='';
+      delete S._drafts[S.activeId];
     };
+  }
+  function sendScheduledText(text){
+    const c=S.contacts.find(x=>x.id===S.activeId); if(!c||!text.trim()) return;
+    const m={id:'u'+Date.now(),from:'me',text:text.trim(),t:QG.now(),date:'Today',sent:true,scheduled:false};
+    S.conversations[c.id].push(m);
+    QG.persist(); renderMessages(); renderListOnly();
+    netSendMsg({id:m.id,cid:c.id,from:'me',text:m.text,t:m.t});
   }
 
   function sendMsg(){
@@ -686,6 +712,8 @@
       const m=(S.conversations[c.id]||[]).find(z=>z.id===S._editing);
       if(m){ m.text=text; m.edited=true; m.t=QG.now(); }
       S._editing=null;
+      netMsgUpdate(m,'text');
+      QG.persist();
       renderMessages(); renderListOnly();
       bindComposer();
       toast(T('edited'));
@@ -697,6 +725,7 @@
     if(S._scheduledNext){ m.scheduled=true; m.t='Scheduled'; }
     S.conversations[c.id].push(m);
     delete S._drafts[c.id];
+    QG.persist();
     renderMessages(); renderListOnly();
     input.value=''; input.style.height='auto';
     netSendMsg({id:m.id, cid:c.id, from:'me', text, t:m.t});
@@ -889,7 +918,9 @@
     openModal(`<button class="modal-close">${U.icon('close',16)}</button>
       <h3>${U.icon('plus',18)} New conversation</h3>
       <div class="search-box" style="margin-bottom:12px">${U.icon('search',18)}<input id="modal-q" placeholder="Search contacts"></div>
+      <button class="btn btn-primary" id="open-add-contact" style="width:100%;margin-bottom:10px">${U.icon('plus',16)} ${T('addContact')}</button>
       <div class="scroll" style="max-height:40vh">${rows}</div>`);
+    $('#open-add-contact').onclick=()=>{ closeModal(); openAddContact(); };
     $$('.contact-row').forEach(r=>r.onclick=()=>{ closeModal(); openChat(r.dataset.id); });
     $('#modal-q').oninput=(e)=>{
       const q=e.target.value.toLowerCase();
@@ -903,14 +934,14 @@
     openModal(`<button class="modal-close">${U.icon('close',16)}</button>
       <h3>${U.icon('plus',18)} ${T('addContact')}</h3>
       <div class="detail-sec" style="display:flex;flex-direction:column;gap:12px">
-        <div class="set-row" style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);cursor:pointer">
+        <div class="set-row" id="vcf-import-row" style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);cursor:pointer">
           <div class="sr-icon" style="background:var(--accent-soft);color:var(--q-300)">${U.icon('phone',18)}</div>
           <div style="flex:1">
             <div style="font-weight:600">${T('firstName')}</div>
             <input class="input-flat" id="add-firstname" type="text" placeholder="${T('firstName')}" style="width:100%;background:transparent;border:none;color:var(--text-1);font-weight:600;padding:6px 0;outline:none">
           </div>
         </div>
-        <div class="set-row" style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);cursor:pointer">
+        <div class="set-row" id="sync-contacts-row" style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);cursor:pointer">
           <div class="sr-icon" style="background:var(--accent-soft);color:var(--q-300)">${U.icon('phone',18)}</div>
           <div style="flex:1">
             <div style="font-weight:600">${T('lastName')}</div>
@@ -921,9 +952,9 @@
           <div class="sr-icon" style="background:var(--accent-soft);color:var(--q-300)">${U.icon('phone',18)}</div>
           <div style="flex:1">
             <div style="font-weight:600">${T('countryCode')}</div>
-            <div style="display:flex;gap:8px;">
-              ${countries.map(c=>`<div>${c}</div>`).join('')}
-            </div>
+            <select class="input" id="add-countrycode" style="width:100%;margin-top:6px;padding:8px 10px">
+              ${countries.map(c=>`<option value="${c.split(' ')[0]}">${c}</option>`).join('')}
+            </select>
           </div>
         </div>
         <div class="set-row" style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);cursor:pointer">
@@ -977,13 +1008,21 @@
       </div>`);
 
     // vCard import handler
+    $('#vcf-import-row').onclick=()=>$('#vcf-import-file').click();
+    $('#sync-contacts-row').onclick=()=>{
+      S.contactSyncEnabled=!S.contactSyncEnabled;
+      QG.persist();
+      toast(S.contactSyncEnabled?T('contactAdded'):T('clearSyncedContacts'));
+    };
     $('#vcf-import-file').onchange = function(e){
       const files = e.target.files;
       if(!files.length) return;
       const reader = new FileReader();
       reader.onload = function(e){
         const vcfText = e.target.result;
-        parseVcf(vcfText).forEach(vcontact => {
+          const imported=parseVcf(vcfText);
+          let added=0;
+          imported.forEach(vcontact => {
           const exists = S.contacts.find(c=>c.phone===vcontact.phone || c.username===vcontact.username);
           if(exists){ return toast(T('contactAlreadyExists')); }
           const contact = {
@@ -1001,11 +1040,12 @@
             group: false
           };
           S.contacts.push(contact);
+          added++;
         });
         QG.persist();
         renderSidebar();
         renderDetail();
-        toast(T('contactAdded') + ': ' + vcontact.name || 'vCard imported');
+        toast(added ? (T('contactAdded') + ': ' + added) : 'No new vCard contacts');
       };
       reader.readAsText(files[0]);
     };
@@ -1023,13 +1063,14 @@
       const exists = S.contacts.find(c=>c.phone===phone || c.username===username);
       if(exists){ return toast(T('contactAlreadyExists')); }
 
+      const online=Math.random()>0.3;
       const newContact = {
         id: 'c' + Date.now(),
         name: firstName + ' ' + (lastName||''),
         username: username || 'user' + Date.now(),
         color: ['violet','pink','blue','teal','amber','orange','cyan','rose','sky','lime'][Math.floor(Math.random()*10)],
-        online: Math.random() > 0.3,
-        lastSeen: online ? 'Active now' : 'Last seen ' + Math.floor(Math.random()*24) + 'h ago',
+        online,
+        lastSeen: online?'Active now':'Last seen '+Math.floor(Math.random()*24)+'h ago',
         about: '',
         phone: phone,
         fav: false,
@@ -1104,33 +1145,60 @@
 
   function openAttach(c){
     const items=[
-      {i:'image', l:T('photosAndVideos'), s:T('fromGalleryOrCamera')},
-      {i:'camera', l:T('takePhotoVideo'), s:T('useYourCamera')},
-      {i:'clip', l:T('document'), s:T('pdfDocsAndFiles')},
-      {i:'users', l:T('contact'), s:T('shareAContactCard')},
-      {i:'image', l:T('location'), s:T('sendYourLiveLocation')},
-      {i:'mic', l:T('voiceNote'), s:T('recordAndSendANote')},
+      {i:'image', l:T('photosAndVideos'), s:T('fromGalleryOrCamera'), kind:'photo'},
+      {i:'camera', l:T('takePhotoVideo'), s:T('useYourCamera'), kind:'camera'},
+      {i:'clip', l:T('document'), s:T('pdfDocsAndFiles'), kind:'document'},
+      {i:'users', l:T('contact'), s:T('shareAContactCard'), kind:'contact'},
+      {i:'image', l:T('location'), s:T('sendYourLiveLocation'), kind:'location'},
+      {i:'mic', l:T('voiceNote'), s:T('recordAndSendANote'), kind:'voice'},
     ];
     openModal(`<button class="modal-close">${U.icon('close',16)}</button>
       <h3>${U.icon('clip',18)} Attach</h3>
-      ${items.map(it=>`<div class="set-row" data-a="${it.l}"><div class="sr-icon" style="background:var(--accent-soft);color:var(--q-300)">${U.icon(it.i,18)}</div>
+      ${items.map(it=>`<div class="set-row" data-kind="${it.kind}"><div class="sr-icon" style="background:var(--accent-soft);color:var(--q-300)">${U.icon(it.i,18)}</div>
         <div style="flex:1"><div>${it.l}</div><div style="font-size:12px;color:var(--text-3)">${it.s}</div></div></div>`).join('')}`);
-    $$('[data-a]').forEach(r=>r.onclick=()=>{
+    $$('[data-kind]').forEach(r=>r.onclick=()=>{
       closeModal();
-      const kind=r.dataset.a;
+      const kind=r.dataset.kind;
       const c2=S.contacts.find(x=>x.id===S.activeId);
-      if(kind==='Photos & videos'||kind==='Take photo / video'){
-        const seed=kind==='Photos & videos'? (c2.id+'x'+Math.random().toString(3).slice(2,4)) : 'capture'+Math.floor(Math.random()*999);
-        S.conversations[c2.id].push({id:'i'+Date.now(),from:'me',media:QG.IMG(seed),t:QG.now(),date:'Today',sent:true});
-        toast('Photo sent');
-      } else if(kind==='Document'){
-        toast('Document attached');
-      } else if(kind==='Location'){
-        toast('Sending live location…');
-      } else if(kind==='Voice note'){
+      if(kind==='photo'||kind==='camera'){
+        const input=document.createElement('input');
+        input.type='file';
+        input.accept=kind==='camera'?'image/*':'image/*,video/*';
+        if(kind==='camera') input.capture='environment';
+        input.onchange=()=>{
+          const file=input.files&&input.files[0]; if(!file) return;
+          const reader=new FileReader();
+          reader.onload=()=>{
+            S.conversations[c2.id].push({id:'i'+Date.now(),from:'me',media:reader.result,t:QG.now(),date:'Today',sent:true});
+            QG.persist(); renderMessages(); renderListOnly(); toast(file.type.startsWith('video/')?'Video sent':'Photo sent');
+          };
+          reader.readAsDataURL(file);
+        };
+        input.click();
+      } else if(kind==='document'){
+        const input=document.createElement('input');
+        input.type='file';
+        input.accept='.pdf,.doc,.docx,.txt,.zip';
+        input.onchange=()=>{
+          const file=input.files&&input.files[0]; if(!file) return;
+          S.conversations[c2.id].push({id:'d'+Date.now(),from:'me',text:'Document: '+file.name,t:QG.now(),date:'Today',sent:true,file:{name:file.name,size:file.size,type:file.type}});
+          QG.persist(); renderMessages(); renderListOnly(); toast('Document attached');
+        };
+        input.click();
+      } else if(kind==='location'){
+        if(!navigator.geolocation){ toast('Location is unavailable in this browser'); return; }
+        navigator.geolocation.getCurrentPosition(pos=>{
+          const {latitude,longitude}=pos.coords;
+          S.conversations[c2.id].push({id:'l'+Date.now(),from:'me',text:'Live location: '+latitude.toFixed(5)+', '+longitude.toFixed(5),t:QG.now(),date:'Today',sent:true});
+          QG.persist(); renderMessages(); renderListOnly(); toast('Live location sent');
+        },()=>toast('Location permission was denied'),{enableHighAccuracy:true,timeout:10000});
+      } else if(kind==='contact'){
+        const owner=S.me;
+        S.conversations[c2.id].push({id:'k'+Date.now(),from:'me',text:'Contact: '+owner.name+' · '+owner.phone,t:QG.now(),date:'Today',sent:true});
+        QG.persist(); renderMessages(); renderListOnly(); toast('Contact card sent');
+      } else if(kind==='voice'){
         bindComposer(); toggleRec(); return;
       }
-      renderMessages(); renderListOnly();
     });
   }
 
@@ -1201,9 +1269,14 @@
       else if(k==='priv') openPrivacySettings();
       else if(k==='dark') openThemeSettings();
       else if(k==='link') openLinkedDevices();
-      else toast(r.querySelector('div[style="font-weight:600"]').textContent+' — coming soon');
+      else toast(r.querySelector('div[style="font-weight:600"]').textContent);
     });
-    $('[data-set="Sign out"]').onclick=()=>{ closeModal(); toast('Signed out (demo)'); location.reload(); };
+    $('[data-set="Sign out"]').onclick=()=>{
+      closeModal();
+      QG.persist();
+      toast('Signed out');
+      setTimeout(()=>location.reload(),400);
+    };
   }
 
   function openLanguageSettings(){
@@ -1239,12 +1312,17 @@
     openModal(`<button class="modal-close">${U.icon('close',16)}</button>
       <h3>${U.icon('lock',18)} ${T('privacy')}</h3>
       <div class="detail-sec">
-        <div class="toggle-row"><div><div class="tr-label">${T('endToEndEncryption')}</div><div class="tr-sub">All messages are secure</div></div><button class="toggle on" data-t></button></div>
-        <div class="toggle-row"><div><div class="tr-label">Two-step verification</div><div class="tr-sub">PIN required on login</div></div><button class="toggle on" data-t></button></div>
-        <div class="toggle-row"><div><div class="tr-label">${T('appLock')}</div><div class="tr-sub">Require biometric/PIN</div></div><button class="toggle" data-t></button></div>
-        <div class="toggle-row"><div><div class="tr-label">${T('readReceipts')}</div><div class="tr-sub">Show double blue ticks</div></div><button class="toggle on" data-t></button></div>
+        <div class="toggle-row"><div><div class="tr-label">${T('endToEndEncryption')}</div><div class="tr-sub">All messages are secure</div></div><button class="toggle ${S.privacy.encryption?'on':''}" data-key="encryption"></button></div>
+        <div class="toggle-row"><div><div class="tr-label">Two-step verification</div><div class="tr-sub">PIN required on login</div></div><button class="toggle ${S.privacy.verification?'on':''}" data-key="verification"></button></div>
+        <div class="toggle-row"><div><div class="tr-label">${T('appLock')}</div><div class="tr-sub">Require biometric/PIN</div></div><button class="toggle ${S.privacy.appLock?'on':''}" data-key="appLock"></button></div>
+        <div class="toggle-row"><div><div class="tr-label">${T('readReceipts')}</div><div class="tr-sub">Show double blue ticks</div></div><button class="toggle ${S.privacy.readReceipts?'on':''}" data-key="readReceipts"></button></div>
       </div>`);
-    $$('.toggle').forEach(t=>t.onclick=()=>t.classList.toggle('on'));
+    $$('.toggle',$('#modal')).forEach(t=>t.onclick=()=>{
+      t.classList.toggle('on');
+      S.privacy[t.dataset.key]=t.classList.contains('on');
+      QG.persist();
+      toast(T('save'));
+    });
   }
 
   function openLinkedDevices(){
@@ -1261,19 +1339,30 @@
         </div>
         <button class="btn btn-primary" style="margin-top:10px" id="link-new-dev">${U.icon('plus',16)} ${S.lang==='bn'?'নতুন ডিভাইস লিংক করুন':'Link New Device'}</button>
       </div>`);
-    $('#link-new-dev').onclick=()=>toast(S.lang==='bn'?'কোড স্ক্যান করুন...':'Scanning QR code...');
+    $('#link-new-dev').onclick=()=>{
+      const code='QG-'+Math.random().toString(36).slice(2,10).toUpperCase();
+      if(navigator.clipboard) navigator.clipboard.writeText(code).catch(()=>{});
+      S.linkedDevices.push({id:code,name:'Pending device',detail:'Link code copied'});
+      QG.persist();
+      toast((S.lang==='bn'?'ডিভাইস লিংক কোড':'Device link code')+': '+code);
+    };
   }
 
   function openNotifSettings(){
     openModal(`<button class="modal-close">${U.icon('close',16)}</button>
       <h3>${U.icon('bell',18)} ${T('notifications')}</h3>
       <div class="detail-sec">
-        <div class="toggle-row"><div><div class="tr-label">${T('pushNotifications')}</div><div class="tr-sub">Messages & calls</div></div><button class="toggle on" data-t></button></div>
-        <div class="toggle-row"><div><div class="tr-label">${T('sound')}</div><div class="tr-sub">Message tones</div></div><button class="toggle on" data-t></button></div>
-        <div class="toggle-row"><div><div class="tr-label">${T('vibration')}</div><div class="tr-sub">Haptic feedback</div></div><button class="toggle" data-t></button></div>
-        <div class="toggle-row"><div><div class="tr-label">Do not disturb</div><div class="tr-sub">Quiet hours 22:00–07:00</div></div><button class="toggle" data-t></button></div>
+        <div class="toggle-row"><div><div class="tr-label">${T('pushNotifications')}</div><div class="tr-sub">Messages & calls</div></div><button class="toggle ${S.notifications.push?'on':''}" data-key="push"></button></div>
+        <div class="toggle-row"><div><div class="tr-label">${T('sound')}</div><div class="tr-sub">Message tones</div></div><button class="toggle ${S.notifications.sound?'on':''}" data-key="sound"></button></div>
+        <div class="toggle-row"><div><div class="tr-label">${T('vibration')}</div><div class="tr-sub">Haptic feedback</div></div><button class="toggle ${S.notifications.vibration?'on':''}" data-key="vibration"></button></div>
+        <div class="toggle-row"><div><div class="tr-label">Do not disturb</div><div class="tr-sub">Quiet hours 22:00–07:00</div></div><button class="toggle ${S.notifications.quiet?'on':''}" data-key="quiet"></button></div>
       </div>`);
-    $$('.toggle',$('#modal')).forEach(t=>t.onclick=()=>t.classList.toggle('on'));
+    $$('.toggle',$('#modal')).forEach(t=>t.onclick=()=>{
+      t.classList.toggle('on');
+      S.notifications[t.dataset.key]=t.classList.contains('on');
+      QG.persist();
+      toast(T('save'));
+    });
   }
 
   function openProfile(editMode){
@@ -1288,7 +1377,7 @@
       <div class="profile-hero" style="border:none;padding:0 0 20px">
         <div style="position:relative">
           ${U.avatar(S.me, 'lg')}
-          <button class="btn-icon" style="position:absolute;bottom:0;right:0;background:var(--q-500);width:32px;height:32px;border:none">${U.icon('camera', 16)}</button>
+          <button class="btn-icon" id="p-avatar-btn" style="position:absolute;bottom:0;right:0;background:var(--q-500);width:32px;height:32px;border:none">${U.icon('camera', 16)}</button>
         </div>
         <div class="p-name">${S.me.name}</div>
         <div class="p-phone">${S.me.phone}</div>
@@ -1311,6 +1400,18 @@
     `;
 
     openModal(html);
+
+    $('#p-avatar-btn').onclick=()=>{
+      const input=document.createElement('input');
+      input.type='file'; input.accept='image/*';
+      input.onchange=()=>{
+        const file=input.files&&input.files[0]; if(!file) return;
+        const reader=new FileReader();
+        reader.onload=()=>{ S.me.avatar=reader.result; QG.persist(); openProfile(true); toast(T('profileUpdated')); };
+        reader.readAsDataURL(file);
+      };
+      input.click();
+    };
 
     $('#p-save').onclick = () => {
       const newName = $('#p-name-in').value.trim();
@@ -1400,12 +1501,30 @@
     renderBnav('stories');
     $('#stories-back').onclick=enterApp;
     $$('.story-card').forEach(sc=>sc.onclick=()=>{
-      if(sc.hasAttribute('data-your')){ toast('Add your story — coming soon'); return; }
+      if(sc.hasAttribute('data-your')){ openStoryUploader(); return; }
       const s=S.stories.find(x=>x.id===sc.dataset.id);
       if(!s) return;
       openViewer(s.img, s.name, s.time);
     });
-    $('[data-add]').onclick=()=>toast('Add story — coming soon');
+    $('[data-add]').onclick=openStoryUploader;
+  }
+
+  function openStoryUploader(){
+    const input=document.createElement('input');
+    input.type='file';
+    input.accept='image/*,video/*';
+    input.onchange=()=>{
+      const file=input.files&&input.files[0]; if(!file) return;
+      const reader=new FileReader();
+      reader.onload=()=>{
+        S.stories.unshift({id:'story'+Date.now(),name:S.me.name,color:'violet',img:reader.result,time:'Now'});
+        QG.persist();
+        openStories();
+        toast(file.type.startsWith('video/')?'Video story added':'Story added');
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
   }
 
   // ---------------- VIEWER ----------------
@@ -1446,6 +1565,16 @@
       // offline: queue nothing — the local push above already updated the UI.
       QGNET.send(Object.assign({type:'msg'}, payload));
     }
+  }
+  function netMsgUpdate(m, field){
+    if(!m || !S.activeId) return;
+    QG.persist();
+    if(!window.QGNET) return;
+    const payload={type:'msg-update',id:m.id,cid:S.activeId};
+    if(field==='text') payload.text=m.text;
+    if(field==='pinned') payload.pinned=!!m.pinned;
+    if(field==='reactions') payload.reactions=m.reactions||[];
+    QGNET.send(payload);
   }
   function netTyping(cid, name){
     if(window.QGNET) QGNET.send({type:'typing', cid, name});

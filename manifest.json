@@ -1,0 +1,17 @@
+{
+  "name": "Quickgram",
+  "short_name": "Quickgram",
+  "description": "A private, glassmorphic messaging experience",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#160e1c",
+  "theme_color": "#160e1c",
+  "icons": [
+    {
+      "src": "img/logo.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

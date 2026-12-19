@@ -134,7 +134,7 @@
     contact:'Contact', shareAContactCard:'Share a contact card', location:'Location',
     sendYourLiveLocation:'Send your live location', voiceNote:'Voice note',
     recordAndSendANote:'Record and send a note',
-    profileUpdated:'Profile updated successfully', signedOut:'Signed out (demo)',
+    profileUpdated:'Profile updated successfully', signedOut:'Signed out',
     replyTo:'Reply', copy:'Copy', editMsg:'Edit', delete:'Delete',
     multiSelect:'Select messages', selected:'selected', selectAll:'All',
     copied:'Copied', deleted:'Deleted', edited:'Edited', editing:'Editing message',
@@ -225,7 +225,7 @@ inviteFriendsShort:'অন deriv Friends-কে Quickgram-ে যোগ invite �
     readReceipts:'Confirmación de lectura', appLock:'Bloqueo de la app',
     endToEndEncryption:'Cifrado de extremo a extremo', endToEndEncrypted:'Cifrado de extremo a extremo',
     messageTones:'Tonos de mensaje', showPreview:'Mostrar vista previa', showOnLockScreen:'En pantalla de bloqueo',
-    profileUpdated:'Perfil actualizado con éxito', signedOut:'Sesión cerrada (demo)'
+    profileUpdated:'Perfil actualizado con éxito', signedOut:'Sesión cerrada'
   };
 
   const fr = {
@@ -269,7 +269,7 @@ inviteFriendsShort:'অন deriv Friends-কে Quickgram-ে যোগ invite �
     readReceipts:'Lesebestätigungen', appLock:'App-Sperre',
     endToEndEncryption:'Ende-zu-Ende-Verschlüsselung', endToEndEncrypted:'Ende-zu-Ende-verschlüsselt',
     messageTones:'Nachrichtenton', showPreview:'Vorschau anzeigen', showOnLockScreen:'Auf dem Sperrbildschirm',
-    profileUpdated:'Profil erfolgreich aktualisiert', signedOut:'Abgemeldet (Demo)'
+    profileUpdated:'Profil erfolgreich aktualisiert', signedOut:'Abgemeldet'
   };
 
   const hi = {
@@ -405,6 +405,11 @@ inviteFriendsShort:'অন deriv Friends-কে Quickgram-ে যোগ invite �
     contactSyncEnabled:false,
     customNicknames:{},
     notes:{},
+    notifications:{push:true,sound:true,vibration:false,quiet:false},
+    privacy:{encryption:true,verification:true,appLock:false,readReceipts:true},
+    linkedDevices:[
+      {id:'this',name:'This device',detail:'Active now'}
+    ],
     _drafts:{},
     // auto-replies pool for the simulation
     autoReplies:[
@@ -422,7 +427,14 @@ inviteFriendsShort:'অন deriv Friends-কে Quickgram-ে যোগ invite �
         contactSyncEnabled:state.contactSyncEnabled,
         blockedIds:(state.contacts||[]).filter(c=>c.blocked).map(c=>c.id),
         customNicknames:state.customNicknames||{},
-        notes:state.notes||{}
+        notes:state.notes||{},
+        contacts:state.contacts,
+        conversations:state.conversations,
+        stories:state.stories,
+        notifications:state.notifications,
+        privacy:state.privacy,
+        linkedDevices:state.linkedDevices,
+        me:state.me
       }));
     }catch(e){}
   }
@@ -436,6 +448,16 @@ inviteFriendsShort:'অন deriv Friends-কে Quickgram-ে যোগ invite �
         if(s.contactSyncEnabled !== undefined) state.contactSyncEnabled = s.contactSyncEnabled;
         if(s.customNicknames) state.customNicknames = s.customNicknames;
         if(s.notes) state.notes = s.notes;
+        if(Array.isArray(s.contacts)&&s.contacts.length) state.contacts=s.contacts;
+        if(Array.isArray(s.blockedIds)){
+          state.contacts.forEach(c=>{ c.blocked=s.blockedIds.includes(c.id); });
+        }
+        if(s.conversations&&typeof s.conversations==='object') Object.assign(state.conversations,s.conversations);
+        if(Array.isArray(s.stories)&&s.stories.length) state.stories=s.stories;
+        if(s.notifications&&typeof s.notifications==='object') Object.assign(state.notifications,s.notifications);
+        if(s.privacy&&typeof s.privacy==='object') Object.assign(state.privacy,s.privacy);
+        if(Array.isArray(s.linkedDevices)) state.linkedDevices=s.linkedDevices;
+        if(s.me&&typeof s.me==='object') Object.assign(state.me,s.me);
       }
     }catch(e){}
   }

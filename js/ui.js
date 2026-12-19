@@ -38,6 +38,7 @@
     pause:'<path d="M8 5v14M16 5v14"/>',
     verified:'<path d="M12 2 14 4h4v4l2 2-2 2v4h-4l-2 2-2-2H6v-4L4 10l2-2V4h4l2-2Z"/>',
     reply:'<path d="m9 17-5-5 5-5M4 12h13a4 4 0 0 1 4 4v3"/>',
+    forward:'<path d="m15 18 6-6-6-6"/><path d="M21 12H9a6 6 0 0 0-6 6v2"/>',
     star:'<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
     list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     flag:'<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>',
@@ -46,6 +47,11 @@ copy:'<path d="M16 2l-6 6L8 5m4 5v12M16 2l-6 6L8 5"/>',
 trash:'<path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2m3 0v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7h12Z"/>',
     clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     'bell-off':'<path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h11"/><path d="M12 2v2"/><path d="M17 17 7 7"/>'
+    ,'at':'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+    'qr-code':'<rect x="3" y="3" width="5" height="5"/><rect x="16" y="3" width="5" height="5"/><rect x="3" y="16" width="5" height="5"/><path d="M12 3v5M12 12h9M12 12v9M16 12v4h5M21 20v1"/>',
+    'upload':'<path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 20h16"/>',
+    'sync':'<path d="M20 11a8 8 0 0 0-14.5-4L3 10m0-5v5h5M4 13a8 8 0 0 0 14.5 4l2.5-3m0 5v-5h-5"/>',
+    'link':'<path d="M10 13a5 5 0 0 0 7.1.1l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1-.1l-2 2A5 5 0 0 0 12 20l1.1-1.1"/>'
   };
 
   function icon(name, size=20){
@@ -57,7 +63,8 @@ trash:'<path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2m3 0v12a2 2 0 0 1-2
   function avatar(person, cls=''){
     const g = QG.GRADS[person.color]||QG.GRADS.violet;
     const dot = person.online ? `<span class="status-dot"></span>` : '';
-    return `<div class="avatar ${cls}" style="background:linear-gradient(135deg,${g[0]},${g[1]})">${QG.initials(person.name)}${dot}</div>`;
+    const content=person.avatar?`<img src="${person.avatar}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:QG.initials(person.name);
+    return `<div class="avatar ${cls}" style="background:linear-gradient(135deg,${g[0]},${g[1]})">${content}${dot}</div>`;
   }
   function mediaBlock(seed){
     const isUrl = /^https?:|^data:image\//i.test(String(seed));
