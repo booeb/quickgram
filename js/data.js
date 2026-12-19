@@ -12,8 +12,21 @@
     lime:['#bef264','#4d7c0f'], slate:['#cbd5e1','#475569']
   };
 
-  // Unsplash-style placeholder images via picsum (no keys needed)
-  const IMG = (seed,w=600,h=400)=>`https://picsum.photos/seed/${seed}/${w}/${h}`;
+  // Local placeholder artwork; keeps the app usable without external image services.
+  const IMG = (seed,w=600,h=400)=>{
+    const text = String(seed).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,16) || 'Quickgram';
+    let hash = 0;
+    for(let i=0;i<text.length;i++) hash=((hash*31)+text.charCodeAt(i))>>>0;
+    const h1=260+(hash%70);
+    const h2=(h1+35+(hash%55))%360;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl(${h1} 48% 48%)"/><stop offset="1" stop-color="hsl(${h2} 42% 20%)"/></linearGradient></defs>
+      <rect width="${w}" height="${h}" fill="url(#g)"/><circle cx="${Math.round(w*.72)}" cy="${Math.round(h*.28)}" r="${Math.round(Math.min(w,h)*.16)}" fill="rgba(255,255,255,.12)"/>
+      <path d="M0 ${Math.round(h*.78)} Q ${Math.round(w*.35)} ${Math.round(h*.55)} ${w} ${Math.round(h*.72)} V ${h} H0Z" fill="rgba(244,232,214,.16)"/>
+      <text x="${Math.round(w*.08)}" y="${Math.round(h*.86)}" fill="rgba(255,255,255,.76)" font-family="system-ui,sans-serif" font-size="${Math.round(Math.min(w,h)*.08)}" font-weight="700">${text}</text>
+    </svg>`;
+    return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  };
 
   const me = {
     id:'me', name:'Noor Hasan', username:'noorhasan', phone:'+880 1712 345678',

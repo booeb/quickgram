@@ -73,8 +73,14 @@ function serveStatic(req, res) {
   fs.readFile(filePath, (err, data) => {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(data);
+    res.writeHead(200, {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Referrer-Policy': 'strict-origin-when-cross-origin'
+    });
+    res.end(req.method === 'HEAD' ? undefined : data);
   });
 }
 
@@ -200,16 +206,27 @@ function publicStore() {
 }
 
 function handleWsMessage(conn, msg) {
+  if (!msg || typeof msg !== 'object') return;
   switch (msg.type) {
     case 'msg': {
+      if (typeof msg.cid !== 'string' || typeof msg.text !== 'string') {
+        console.warn('[ws] invalid msg frame from ' + conn.id);
+        break;
+      }
+      if (!msg.cid || msg.cid.length > 128 || msg.text.length > 10000) {
+        console.warn('[ws] oversized msg frame from ' + conn.id);
+        break;
+      }
       // persistent chat message — store, then relay to everyone else
       const rec = {
-        id: msg.id || ('s' + Date.now() + Math.random().toString(36).slice(2, 6)),
+        id: typeof msg.id === 'string' && msg.id.length <= 128
+          ? msg.id
+          : ('s' + Date.now() + Math.random().toString(36).slice(2, 6)),
         cid: msg.cid,
-        from: msg.from,
+        from: typeof msg.from === 'string' ? msg.from.slice(0, 128) : '',
         text: msg.text,
-        kind: msg.kind || 'text',
-        t: msg.t || Date.now(),
+        kind: typeof msg.kind === 'string' ? msg.kind.slice(0, 32) : 'text',
+        t: typeof msg.t === 'number' || typeof msg.t === 'string' ? msg.t : Date.now(),
         edited: msg.edited ? 1 : 0,
         pinned: msg.pinned ? 1 : 0,
         reactions: msg.reactions || [],
@@ -223,6 +240,8 @@ function handleWsMessage(conn, msg) {
       break;
     }
     case 'msg-update': {
+      if (typeof msg.id !== 'string' || typeof msg.cid !== 'string') break;
+      if (msg.text !== undefined && (typeof msg.text !== 'string' || msg.text.length > 10000)) break;
       // edit / pin / reaction sync — update stored record, relay to others
       const target = store.messages.find(m => m.id === msg.id && m.cid === msg.cid);
       if (target) {
@@ -235,10 +254,12 @@ function handleWsMessage(conn, msg) {
       break;
     }
     case 'typing': {
+      if (typeof msg.cid !== 'string') break;
       wsBroadcast({ type: 'typing', cid: msg.cid, name: msg.name, conn: conn.id }, conn);
       break;
     }
     case 'presence': {
+      if (typeof msg.id !== 'string' && typeof msg.id !== 'undefined') break;
       store.presence[msg.id || conn.id] = {
         lastSeen: Date.now(),
         online: msg.online !== false
@@ -260,22 +281,31 @@ function handleWsMessage(conn, msg) {
 /* ---------------- server ---------------- */
 
 const server = http.createServer((req, res) => {
-  if (req.url === '/api/health') {
+  const requestUrl = (req.url || '/').split('?')[0];
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (requestUrl === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true, clients: clients.size, uptime: process.uptime() }));
     return;
   }
-  if (req.url === '/api/state') {
+  if (requestUrl === '/api/state') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(publicStore()));
     return;
   }
-  if (req.url === '/api/broadcast' && req.method === 'POST') {
+  if (requestUrl === '/api/broadcast' && req.method === 'POST') {
     let body = '';
     req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
     req.on('end', () => {
       let payload = {};
       try { payload = JSON.parse(body || '{}'); } catch { payload = { raw: body }; }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'payload must be a JSON object' }));
+        return;
+      }
       const fake = { socket: null, buf: Buffer.alloc(0), id: 'rest' };
       wsBroadcast({ type: 'broadcast', payload }, fake);
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -302,7 +332,7 @@ setInterval(() => {
   }
 }, 30000).unref();
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log('Quickgram backend listening on http://localhost:' + PORT);
   console.log('  websocket hub:  ws://localhost:' + PORT + '/ws');
   console.log('  REST: /api/health, /api/state, /api/broadcast');

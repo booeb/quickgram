@@ -60,7 +60,7 @@ trash:'<path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2m3 0v12a2 2 0 0 1-2
     return `<div class="avatar ${cls}" style="background:linear-gradient(135deg,${g[0]},${g[1]})">${QG.initials(person.name)}${dot}</div>`;
   }
   function mediaBlock(seed){
-    const isUrl = String(seed).startsWith('http');
+    const isUrl = /^https?:|^data:image\//i.test(String(seed));
     const src = isUrl ? seed : QG.IMG(seed);
     const label = isUrl ? '' : seed;
     return `<div class="media"><img src="${src}" alt="" loading="lazy">${label?`<span class="media-label">${label}</span>`:''}</div>`;

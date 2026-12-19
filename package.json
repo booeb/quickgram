@@ -4,6 +4,9 @@
   "private": true,
   "description": "Quickgram — glassmorphic messaging app (static frontend + built-in-Node backend)",
   "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js"
   },

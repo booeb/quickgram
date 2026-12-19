@@ -98,7 +98,7 @@
         ${U.avatar(c)}
         <div class="chat-row-main">
           <div class="chat-row-top"><div class="chat-row-name">${c.name} ${verified}</div><div class="chat-row-time">${lm.t||lm.date||''}</div></div>
-          <div class="chat-row-last">${lm.text||'Say hi'}</div>
+          <div class="chat-row-last">${escapeHtml(lm.text||'Say hi')}</div>
           ${gr}
         </div>
         <div class="chat-row-meta">${un?`<span class="badge">${un}</span>`:ticks}</div>
@@ -145,7 +145,7 @@
       return `<div class="chat-row${active}" data-id="${c.id}">${U.avatar(c)}
         <div class="chat-row-main">
           <div class="chat-row-top"><div class="chat-row-name">${c.name} ${verified}</div><div class="chat-row-time">${lm.t||''}</div></div>
-          <div class="chat-row-last">${lm.text||'Say hi'}</div>${gr}
+          <div class="chat-row-last">${escapeHtml(lm.text||'Say hi')}</div>${gr}
         </div><div class="chat-row-meta">${un?`<span class="badge">${un}</span>`:''}</div>
       </div>`;
     }).join('') || `<div style="text-align:center;padding:40px 0;color:var(--text-4)">${U.icon('search',28)}</div>`;
@@ -337,7 +337,7 @@
       let body='';
       if(m.media) body+=U.mediaBlock(m.media);
       if(m.voice) body+=U.voiceBlock(m.voice.dur);
-      if(m.reply) body+=`<div class="reply-preview"><span class="rp-from">${m.reply}</span><span class="rp-text">${m.replyText}</span></div>`;
+      if(m.reply) body+=`<div class="reply-preview"><span class="rp-from">${escapeHtml(m.reply)}</span><span class="rp-text">${escapeHtml(m.replyText)}</span></div>`;
       if(m.text) body+=`<div>${escapeHtml(m.text)}</div>`;
       html+=`<div class="msg ${mine?'out':'in'} ${S._sel.has(m.id)?'sel':''}" data-id="${m.id}">
         <label class="msg-check">${U.icon('check',14)}</label>
