@@ -9,7 +9,7 @@ const ASSETS=[
   './js/ui.js',
   './js/net.js',
   './js/app.js',
-  './img/logo.png'
+  './img/https://github.com/booeb/quickgram/blob/main/img/logo.png?raw=true'
 ];
 
 self.addEventListener('install',event=>{
