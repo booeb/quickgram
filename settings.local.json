@@ -3,7 +3,7 @@
     "allow": [
       "PowerShell(Get-Command python, python3, pip, pip3, docker, dotnet, java, go, deno, bun, yarn, pnpm, npm, npx -ErrorAction SilentlyContinue)",
       "PowerShell(python --version)",
-      "PowerShell(foreach \\($f in @\\(\"css/styles.css\",\"css/screens.css\",\"js/data.js\",\"js/ui.js\",\"js/app.js\"\\)\\) { try { $r = Invoke-WebRequest -Uri \\(\"http://localhost:8720/\" + $f\\) -UseBasicParsing -TimeoutSec 10; Write-Output \\($f + \" -> \" + $r.StatusCode\\) } catch { Write-Output \\($f + \" -> ERR \" + $_.Exception.Message\\) } })"
+      "PowerShell(foreach \\($f in @\\(\"css/styles.css\",\"css/screens.css\",\"js/data.js\",\"js/ui.js\",\"js/app.js\"\\)\\) { try { $r = Invoke-WebRequest -Uri \\(\"https://quickgram.booeb.com/\" + $f\\) -UseBasicParsing -TimeoutSec 10; Write-Output \\($f + \" -> \" + $r.StatusCode\\) } catch { Write-Output \\($f + \" -> ERR \" + $_.Exception.Message\\) } })"
     ]
   }
 }
